@@ -46,8 +46,12 @@ discover_klipper_env() {
     fi
 
     local info=""
-    if ! info="$(moonraker_query /printer/info 2>/dev/null)"; then
-        log "discover_klipper_env: Moonraker unreachable, falling back to hardcoded defaults"
+    local query_err=""
+    # curl -fsS prints nothing on success, so the captured text is the
+    # response body on success and curl's error message on failure.
+    if ! info="$(moonraker_query /printer/info 2>&1)"; then
+        query_err="$info"
+        log "discover_klipper_env: could not query ${MOONRAKER_HOST}/printer/info (${query_err}); Moonraker may be down, or Klippy may not be running. Falling back to hardcoded defaults"
         info=""
     fi
 
@@ -96,6 +100,11 @@ discover_klipper_env() {
     fi
 }
 
+# Returns 0 when Klipper reports standby, complete, cancelled or error.
+# Returns 2 when Moonraker answers but Klippy is not connected, so no
+# print can be running; the reason is logged. Returns 1 in every other
+# case (printing, paused, unknown state, Moonraker unreachable), so a
+# caller that only tests for success stays fail-closed.
 check_no_active_print() {
     local state
     # `|| true`: a plain assignment, not part of an if/&&/|| list — an
@@ -105,6 +114,24 @@ check_no_active_print() {
     state="$(moonraker_query "/printer/objects/query?print_stats=state" 2>/dev/null | json_get result status print_stats state 2>/dev/null)" || true
     case "$state" in
         standby | complete | cancelled | error) return 0 ;;
+        "") ;;
         *) return 1 ;;
     esac
+
+    # No state: find out why. /server/info answers even while Klippy is
+    # down, unlike the printer endpoints, which return 503.
+    local info rc=0 connected klippy_state
+    info="$(moonraker_query /server/info 2>&1)" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        log "check_no_active_print: Moonraker did not answer at ${MOONRAKER_HOST:-http://localhost:7125}/server/info: ${info}"
+        return 1
+    fi
+    connected="$(printf '%s' "$info" | json_get result klippy_connected 2>/dev/null)" || true
+    klippy_state="$(printf '%s' "$info" | json_get result klippy_state 2>/dev/null)" || true
+    if [ "$connected" = "false" ]; then
+        log "check_no_active_print: Moonraker is up but Klippy is not connected (klippy_state: ${klippy_state:-unknown})"
+        return 2
+    fi
+    log "check_no_active_print: could not read the print state (klippy_state: ${klippy_state:-unknown})"
+    return 1
 }

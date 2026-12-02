@@ -235,7 +235,11 @@ writes go to a temp file first and replace the original with a rename.
   `complete`, `cancelled`, or `error`. Any other state fails, and so does
   an unreachable Moonraker or a missing field. If the function can't tell
   whether a print is running, it assumes one is, so nothing restarts
-  Klipper mid-print by accident.
+  Klipper mid-print by accident. The one exception is return code `2`:
+  Moonraker answers but Klippy is not connected, so nothing can be
+  printing. A caller that only tests for success still treats it as a
+  failure; a caller that wants to proceed can check for `2`. The reason
+  for any failure is logged.
 
 ## Building and testing
 

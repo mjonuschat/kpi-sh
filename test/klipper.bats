@@ -148,6 +148,56 @@ EOF
     assert_equal "$status" 1
 }
 
+_install_fake_curl_by_url() {
+    # $1: body for /printer/objects/query (empty = HTTP 503 error exit 22)
+    # $2: body for /server/info (empty = connection refused, exit 7)
+    cat > "$fake_bin/curl" <<CURL
+#!/bin/bash
+case "\$*" in
+    *objects/query*)
+        if [ -n '$1' ]; then echo '$1'; exit 0; fi
+        echo "curl: (22) The requested URL returned error: 503" >&2; exit 22 ;;
+    *server/info*)
+        if [ -n '$2' ]; then echo '$2'; exit 0; fi
+        echo "curl: (7) Failed to connect to localhost port 7125" >&2; exit 7 ;;
+esac
+exit 7
+CURL
+    chmod +x "$fake_bin/curl"
+}
+
+@test "check_no_active_print returns 2 and says so when Klippy is not connected" {
+    _install_fake_curl_by_url "" '{"result":{"klippy_connected":false,"klippy_state":"disconnected"}}'
+    MOONRAKER_HOST="http://localhost:7125"
+    PATH="$fake_bin:$PATH" run check_no_active_print
+    assert_equal "$status" 2
+    [[ "$output" == *"Klippy is not connected"* ]]
+    [[ "$output" == *"disconnected"* ]]
+}
+
+@test "check_no_active_print returns 1 and logs curl's error when Moonraker is down" {
+    _install_fake_curl_by_url "" ""
+    MOONRAKER_HOST="http://localhost:7125"
+    PATH="$fake_bin:$PATH" run check_no_active_print
+    assert_equal "$status" 1
+    [[ "$output" == *"Failed to connect"* ]]
+}
+
+@test "check_no_active_print returns 1 when Klippy is connected but the state is unreadable" {
+    _install_fake_curl_by_url "" '{"result":{"klippy_connected":true,"klippy_state":"startup"}}'
+    MOONRAKER_HOST="http://localhost:7125"
+    PATH="$fake_bin:$PATH" run check_no_active_print
+    assert_equal "$status" 1
+    [[ "$output" == *"startup"* ]]
+}
+
+@test "discover_klipper_env logs curl's error when /printer/info fails" {
+    _install_fake_curl_by_url "" ""
+    PATH="$fake_bin:$PATH" run discover_klipper_env
+    assert_success
+    [[ "$output" == *"Klippy may not be running"* ]]
+}
+
 @test "moonraker_query prints the response body and returns curl's exit code" {
     _install_fake_curl "some body" 0
     MOONRAKER_HOST="http://localhost:7125"
