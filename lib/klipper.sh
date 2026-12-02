@@ -101,7 +101,7 @@ discover_klipper_env() {
 }
 
 # Returns 0 when Klipper reports standby, complete, cancelled or error.
-# Returns 2 when Moonraker answers but Klippy is not connected, so no
+# Returns 2 when Moonraker answers but Klippy is not ready, so no
 # print can be running; the reason is logged. Returns 1 in every other
 # case (printing, paused, unknown state, Moonraker unreachable), so a
 # caller that only tests for success stays fail-closed.
@@ -128,8 +128,10 @@ check_no_active_print() {
     fi
     connected="$(printf '%s' "$info" | json_get result klippy_connected 2>/dev/null)" || true
     klippy_state="$(printf '%s' "$info" | json_get result klippy_state 2>/dev/null)" || true
-    if [ "$connected" = "false" ]; then
-        log "check_no_active_print: Moonraker is up but Klippy is not connected (klippy_state: ${klippy_state:-unknown})"
+    # print_stats only exists once Klippy is ready, so any other state
+    # (disconnected, startup, error, shutdown) means nothing is printing.
+    if [ "$connected" = "false" ] || { [ -n "$klippy_state" ] && [ "$klippy_state" != "ready" ]; }; then
+        log "check_no_active_print: Moonraker is up but Klippy is not ready (klippy_state: ${klippy_state:-unknown}), so no print can be running"
         return 2
     fi
     log "check_no_active_print: could not read the print state (klippy_state: ${klippy_state:-unknown})"

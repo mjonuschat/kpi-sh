@@ -166,12 +166,12 @@ CURL
     chmod +x "$fake_bin/curl"
 }
 
-@test "check_no_active_print returns 2 and says so when Klippy is not connected" {
+@test "check_no_active_print returns 2 and says so when Klippy is not ready" {
     _install_fake_curl_by_url "" '{"result":{"klippy_connected":false,"klippy_state":"disconnected"}}'
     MOONRAKER_HOST="http://localhost:7125"
     PATH="$fake_bin:$PATH" run check_no_active_print
     assert_equal "$status" 2
-    [[ "$output" == *"Klippy is not connected"* ]]
+    [[ "$output" == *"Klippy is not ready"* ]]
     [[ "$output" == *"disconnected"* ]]
 }
 
@@ -183,12 +183,20 @@ CURL
     [[ "$output" == *"Failed to connect"* ]]
 }
 
-@test "check_no_active_print returns 1 when Klippy is connected but the state is unreadable" {
-    _install_fake_curl_by_url "" '{"result":{"klippy_connected":true,"klippy_state":"startup"}}'
+@test "check_no_active_print returns 2 when Klippy is connected but halted by an error" {
+    _install_fake_curl_by_url "" '{"result":{"klippy_connected":true,"klippy_state":"error"}}'
+    MOONRAKER_HOST="http://localhost:7125"
+    PATH="$fake_bin:$PATH" run check_no_active_print
+    assert_equal "$status" 2
+    [[ "$output" == *"error"* ]]
+}
+
+@test "check_no_active_print returns 1 when Klippy is ready but the state is unreadable" {
+    _install_fake_curl_by_url "" '{"result":{"klippy_connected":true,"klippy_state":"ready"}}'
     MOONRAKER_HOST="http://localhost:7125"
     PATH="$fake_bin:$PATH" run check_no_active_print
     assert_equal "$status" 1
-    [[ "$output" == *"startup"* ]]
+    [[ "$output" == *"ready"* ]]
 }
 
 @test "discover_klipper_env logs curl's error when /printer/info fails" {

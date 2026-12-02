@@ -236,8 +236,8 @@ writes go to a temp file first and replace the original with a rename.
   an unreachable Moonraker or a missing field. If the function can't tell
   whether a print is running, it assumes one is, so nothing restarts
   Klipper mid-print by accident. The one exception is return code `2`:
-  Moonraker answers but Klippy is not connected, so nothing can be
-  printing. A caller that only tests for success still treats it as a
+  Moonraker answers but Klippy is not ready (disconnected, in an
+  error or shutdown state), so nothing can be printing. A caller that only tests for success still treats it as a
   failure; a caller that wants to proceed can check for `2`. When the
   state can't be read, the function logs why.
 
