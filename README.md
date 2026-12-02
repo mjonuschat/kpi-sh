@@ -239,7 +239,7 @@ writes go to a temp file first and replace the original with a rename.
   Moonraker answers but Klippy is not connected, so nothing can be
   printing. A caller that only tests for success still treats it as a
   failure; a caller that wants to proceed can check for `2`. The reason
-  for any failure is logged.
+  when the state could not be read is logged.
 
 ## Building and testing
 
