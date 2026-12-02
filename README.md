@@ -238,8 +238,8 @@ writes go to a temp file first and replace the original with a rename.
   Klipper mid-print by accident. The one exception is return code `2`:
   Moonraker answers but Klippy is not connected, so nothing can be
   printing. A caller that only tests for success still treats it as a
-  failure; a caller that wants to proceed can check for `2`. The reason
-  when the state could not be read is logged.
+  failure; a caller that wants to proceed can check for `2`. When the
+  state can't be read, the function logs why.
 
 ## Building and testing
 
