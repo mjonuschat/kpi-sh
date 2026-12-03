@@ -106,6 +106,36 @@ EOF
     assert_equal "$status" 1
 }
 
+@test "moonraker_query sends MOONRAKER_API_KEY as a header on stdin, not in argv" {
+    cat > "$fake_bin/curl" <<EOF
+#!/bin/bash
+printf '%s\n' "\$@" > "$KPI_TEST_TMPDIR/curl_args"
+cat > "$KPI_TEST_TMPDIR/curl_stdin"
+echo '{}'
+EOF
+    chmod +x "$fake_bin/curl"
+    MOONRAKER_API_KEY=sekrit PATH="$fake_bin:$PATH" run moonraker_query /server/info
+    assert_success
+    run grep -q sekrit "$KPI_TEST_TMPDIR/curl_args"
+    assert_failure
+    run grep -Fx 'header = "X-Api-Key: sekrit"' "$KPI_TEST_TMPDIR/curl_stdin"
+    assert_success
+}
+
+@test "moonraker_query sends no header without MOONRAKER_API_KEY" {
+    cat > "$fake_bin/curl" <<EOF
+#!/bin/bash
+printf '%s\n' "\$@" > "$KPI_TEST_TMPDIR/curl_args"
+echo '{}'
+EOF
+    chmod +x "$fake_bin/curl"
+    unset MOONRAKER_API_KEY
+    PATH="$fake_bin:$PATH" run moonraker_query /server/info
+    assert_success
+    run grep -Fx -e "-K" "$KPI_TEST_TMPDIR/curl_args"
+    assert_failure
+}
+
 @test "check_no_active_print queries only print_stats.state" {
     cat > "$fake_bin/curl" <<EOF
 #!/bin/bash

@@ -226,7 +226,9 @@ writes go to a temp file first and replace the original with a rename.
 
 - `moonraker_query ENDPOINT` fetches `${MOONRAKER_HOST}ENDPOINT` with an 8
   second timeout and a 1 MiB size limit, prints the body, and returns
-  curl's exit code.
+  curl's exit code. If `MOONRAKER_API_KEY` is set, it is sent as an
+  `X-Api-Key` header (through curl's stdin, not its arguments), for
+  Moonraker setups that do not trust the caller's address.
 - `discover_klipper_env` sets `MOONRAKER_HOST`, `KLIPPER_PATH`,
   `KLIPPY_PYTHON`, `KLIPPER_PLUGINS_PATH`, and `MOONRAKER_CONFIG`. It asks
   Moonraker first and falls back to the standard paths under `$HOME`. A
